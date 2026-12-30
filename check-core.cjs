@@ -1,0 +1,37 @@
+'use strict'
+const fs=require('fs'),p=require('path'),os=require('os'),cp=require('child_process'),assert=require('assert/strict')
+const home=fs.mkdtempSync(p.join(os.tmpdir(),'sx-user-'))
+const env={...process.env,HOME:home,USERPROFILE:home}
+delete env.SINAPTIX_HOME
+const run=(a,input='')=>cp.execFileSync(process.execPath,a,{env,input,encoding:'utf8'})
+run([p.join(__dirname,'install.cjs')])
+const cli=p.join(home,'Sinaptix-Alpha02','sinaptix.cjs')
+const config=()=>JSON.parse(run([cli,'config'])).mcpServers.sinaptix.env.SINAPTIX_HOME
+const dir=config(),profile=()=>JSON.parse(fs.readFileSync(p.join(config(),'profile.json')))
+const id=profile().id
+assert.equal(profile().id,id)
+const call=(name,args={})=>JSON.parse(JSON.parse(run([cli],JSON.stringify({id:1,method:'tools/call',params:{name,arguments:args}})+'\n')).result.content[0].text)
+assert.equal(call('resume').total,0)
+const file=p.join(home,'example.jsonl')
+fs.writeFileSync(file,[{type:'session_meta',payload:{cwd:home}},{type:'response_item',payload:{type:'message',role:'user',content:'Zirconium brief'}},{type:'session_meta',payload:{cwd:p.dirname(home)}},{type:'response_item',payload:{type:'message',role:'user',content:'excluded'}}].map(r=>JSON.stringify(r)+'\n').join(''))
+for(let i=0;i<2;i++)run([cli,'import','codex',home,file])
+assert.equal(call('context').recent.length,1)
+assert.equal(call('search',{query:'Zirconium'}).records.length,1)
+assert.equal(call('search',{query:'excluded'}).records.length,0)
+const task=call('assign',{to:'Tester',text:'Review the brief'})
+assert.equal(call('inbox',{to:'Tester'})[0][0],task.id)
+assert.equal(call('pickup',{to:'Tester',id:task.id}).text,'Review the brief')
+env.SINAPTIX_HOME=p.join(home,'other')
+assert.notEqual(profile().id,id)
+assert.deepEqual(call('context').recent,[])
+assert.deepEqual(call('inbox',{to:'Tester'}),[])
+assert.equal(call('search',{query:'Zirconium'}).records.length,0)
+console.log('PASS clean install, profile identity, scoped ingestion, replay, MCP retrieval, queue and second profile')
+env.SINAPTIX_HOME=dir
+const hook=p.join(home,'Sinaptix-Alpha02','hook.cjs')
+const read=cwd=>JSON.parse(run([hook,home,'Tester'],JSON.stringify({cwd,hook_event_name:'SessionStart'})))
+assert.deepEqual(read(home),{})
+run([hook,home,'--enable'])
+assert.deepEqual(read(p.dirname(home)),{})
+assert.ok(read(home).hookSpecificOutput.additionalContext.includes(task.id))
+console.log('PASS optional hook disabled by default, foreign project excluded, bound inbox delivered')

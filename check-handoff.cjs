@@ -10,7 +10,7 @@ const data = path.join(home,'.sinaptix-demo');
 const env = {...process.env, HOME:home, USERPROFILE:home, SINAPTIX_HOME:data};
 fs.mkdirSync(home);
 child.execFileSync(process.execPath,['install.cjs'],{cwd:__dirname,env,stdio:'inherit'});
-const cmd = path.join(home,'Sinaptix-Alpha01','sinaptix.cjs');
+const cmd = path.join(home,'Sinaptix-Alpha02','sinaptix.cjs');
 const cfg = JSON.parse(child.execFileSync(process.execPath,[cmd,'config'],{env})).mcpServers.sinaptix;
 assert.equal(cfg.command,process.execPath);
 assert.deepEqual(cfg.args,[fs.realpathSync(cmd)]);

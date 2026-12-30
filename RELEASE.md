@@ -1,26 +1,17 @@
-# Sinaptix Mission Control v0.1.0-alpha
+# Alpha 02 release scope
 **Date:** 2026-12-30
-**Status:** [I] Prerelease for testing
+**Status:** [OPEN] Candidate
 **Upstream:** Alpha 01
-**Downstream:** [Ten-minute exercise](https://github.com/igorgrcman/Sinaptix/blob/v0.1.0-alpha/DEMO.md)
+**Downstream:** Public release review
 
-[I] Save a project decision on your computer, revise it and use a fresh MCP session to retrieve the current version and its history.
+[BL] Paired tests on synthetic inputs matched 136 search outcomes including ten shared errors, 629 revision outcomes and 513 indirect-link outcomes. Eight incremental ingestion snapshots matched. Nested directories were intentionally excluded in the candidate. Shared implementations can share defects.
 
-License: AGPL-3.0-only. Download the Sinaptix-v0.1.0-alpha.zip and SHA256SUMS into the same folder. Run `shasum -a 256 -c SHA256SUMS` before extracting. On Windows, compare the output of PowerShell Get-FileHash with SHA256SUMS. Follow README.md with Node.js 22 or newer. Use invented data.
+[I] Included algorithms come from SFS search, Continuity SQLite ingestion, RC04 indexing, RC05 revision traversal, RC06 indirect links and the RC08 queue projection. Adaptations include explicit project scope, a local ledger, a limited SessionStart adapter and a 3D view of local notes and assignments.
 
-[BL] Tests on macOS, Windows 11, Ubuntu and Raspberry Pi 5 (Debian 13) cover installation, handoff across fresh tool processes, stale edits, pre-existing branches and the local HTTP API.
-[OPEN] Please test two trusted clients. Report client versions, expected behavior and a synthetic reproduction in Issues. Avoid posting private paths or records.
-
-[I] Anyone with access to the workspace can read all projects. Records are plaintext. The dashboard has no account login. Use a trusted single-user computer. Assignment labels do not start agents.
-
-## Tested handoff
-
-[BL] Codex CLI 0.180.0 saved a randomly named meeting room. Claude Code 2.1.358 retrieved it without being told the name and revised the decision. A fresh Codex session returned both the current and previous rooms in the correct order. We repeated this with a separate Sinaptix workspace on each of the four hosts. Both AI clients ran on the Mac. They used local stdio on macOS and SSH for the Windows, Ubuntu and Pi servers.
-
-[I] The test explicitly allowed the three workspace tools for this session. Noninteractive clients may otherwise stop for approval. SSH setup is external to the installer. Only synthetic decisions were used.
+[OPEN] This package does not reproduce the complete research installation. Automatic archive discovery, provenance review, full event delivery, archive ranking, distributed execution, machine supervision and domain units are outside this candidate. No unattended agent execution. Private research material and machine-specific configuration are excluded.
 
 ## Epistemic Status Table
-|Claim|Tag|Limit|
+|Claim|Tag|Note|
 |---|---|---|
-|Local checks|[BL]|Synthetic examples|
-|Independent user trials|[OPEN]|Feedback requested|
+|Component parity|[BL]|Finite tests|
+|Complete runtime parity|[OPEN]|Pending|

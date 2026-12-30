@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Living Forest · Sinaptix</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1300px;padding:clamp(14px,3vw,45px);font:16px/1.5 system-ui;background:#07191b;color:#effafa;color-scheme:dark}
+a,.teal{color:#82e8d2}.amber{color:#ffca85}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:22px}section{min-width:0}
+h1,h2{margin:.5rem 0;letter-spacing:-.04em}p{color:#b3ccca;margin:.4em 0 .8em}small{color:#9cbdbc}
+canvas{width:100%;height:clamp(260px,40vh,460px);display:block;touch-action:none;background:radial-gradient(#124442,#0b2326);border-radius:15px;cursor:grab;margin:.7em 0}
+button,input,textarea,select{font:inherit;padding:.5em .7em;border:1px solid #41736e;border-radius:9px;background:#133233;color:inherit;max-width:100%}button{cursor:pointer}button:hover{background:#255250}button:disabled{opacity:.6}button.primary{background:#91ebd5;color:#08201d;font-weight:650}
+select,input,textarea{width:100%;margin:5px 0 10px}textarea{resize:vertical}article{padding:14px;background:#102a2c;border-radius:12px;margin:12px 0;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;font:inherit;margin:8px 0;overflow-wrap:anywhere}label{display:block}#queue{max-height:53vh;overflow:auto}#queue article{border-left:3px solid #e7ae65}#queue article.closed{border-color:#71ceb9}#error{color:#ffbb97}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+</style>
+<header><a href="/">← Mission Control</a><small id="status">Connecting…</small></header>
+<main>
+<section>
+<h1>Living Forest</h1>
+<p>Explore a record and its neighbours. Drag to rotate. Select a point to follow it.</p>
+<label>Focus<select id="focus"></select></label>
+<div class="row"><button id="rotate">Rotate</button><button id="flat">2D</button><button id="reset">Reset view</button><small id="count"></small></div>
+<canvas id="scene" aria-label="3D neighbourhood. Use the linked records menu for keyboard access."></canvas>
+<small><span class="teal">Earlier</span> · <span class="amber">Later or tied</span> · Centre is the selected record</small>
+<article><strong id="label"></strong><pre id="body"></pre><small id="meta"></small></article>
+<label>Linked records<select id="links"></select></label>
+</section>
+<section>
+<h2>Mission queue</h2>
+<p>Choose a local agent label. Saving a request does not launch an agent. A connected client or a person can reply.</p>
+<form id="assign">
+<label>Recipient<input id="to" required maxlength="72" placeholder="Agent label" autocomplete="off"></label>
+<label>Request<textarea id="task" required maxlength="4000" rows="2"></textarea></label>
+<button class="primary">Assign task</button>
+</form>
+<p role="status" id="result"></p><p role="alert" id="error"></p>
+<div id="queue"></div>
+<form id="reply" hidden>
+<label>Reply to task<select id="target"></select></label>
+<label>Action<select id="kind"><option value="receipt">Acknowledge</option><option value="note">Add note</option><option value="answer">Answer and close</option></select></label>
+<label>Message<textarea id="message" rows="2" maxlength="4000" required></textarea></label>
+<button>Record reply</button>
+</form>
+</section>
+</main>
+<script>
+'use strict'
+const el=id=>document.getElementById(id),cv=el('scene'),ctx=cv.getContext('2d')
+let yaw=0,pitch=0,flat=false,spin=false,drag,h,points=[],rows=[],byId,topics,adj,neighbors=[],tasks=[],stamp='',busy=false
+function option(r){return new Option(r.topic+' · '+r.text.slice(0,60),r.id)}
+function focus(id){
+ h=byId.get(id)
+ el('focus').value=id||''
+ const links=new Map(adj.get(id))
+ if(h?.group)for(const r of topics.get(h.group))if(r!==h&&!links.has(r.id))links.set(r.id,'Same topic')
+ const all=[...links].map(([key,kind])=>[byId.get(key),kind])
+ neighbors=all.slice(0,160).map(([r])=>r)
+ el('count').textContent=all.length>160?'160 of '+all.length+' links':all.length+' links'
+ el('links').replaceChildren(new Option(all.length?'Follow a link…':'No linked records',''))
+ for(const [r,k] of all)el('links').add(new Option(k+' · '+r.text.slice(0,60),r.id))
+ el('label').textContent=h?.topic||'Your forest is empty'
+ el('body').textContent=h?.text||'Save a record in Mission Control or assign your first task.'
+ el('meta').textContent=h?[h.source,h.kind,h.time,h.id].join(' · '):''
+ draw()
+}
+function refresh(data){
+ tasks=data.tasks
+ rows=data.records.map(r=>({...r,group:r.topic}))
+ for(const t of tasks){
+   rows.push({...t,source:'Queue',topic:t.to,kind:t.state})
+   for(const rr of t.replies)rows.push({...rr,topic:t.to,time:rr.timestamp,source:rr.author,parent:t.id})
+ }
+ rows.sort((a,b)=>b.time.localeCompare(a.time))
+ byId=new Map(rows.map(r=>[r.id,r]));topics=new Map();adj=new Map(rows.map(r=>[r.id,new Map()]))
+ for(const r of rows){
+   if(r.group){if(!topics.has(r.group))topics.set(r.group,[]);topics.get(r.group).push(r)}
+   const prior=r.replaces||r.parent
+   if(prior&&byId.has(prior)){
+     adj.get(r.id).set(prior,r.parent?'Request':'Replaces')
+     adj.get(prior).set(r.id,r.parent?'Reply':'Revised by')
+   }
+ }
+ const menu=el('focus'),frag=document.createDocumentFragment()
+ for(const r of rows)frag.append(option(r))
+ menu.replaceChildren(frag)
+ focus(byId.has(h?.id)?h.id:rows[0]?.id)
+ const queue=el('queue'),target=el('target'),prior=target.value
+ queue.replaceChildren();target.replaceChildren()
+ for(const t of [...tasks].reverse()){
+   const card=document.createElement('article')
+   const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;card.append(e)}
+   add('strong',t.to+' · '+t.state);add('pre',t.text)
+   for(const rr of t.replies)add('pre',rr.kind+' · '+rr.text)
+   if(t.state==='Answered')card.className='closed'
+   else target.add(new Option(t.to+' · '+t.text.slice(0,50)+' · '+t.id.slice(0,8),t.id))
+   queue.append(card)
+ }
+ if([...target.options].some(o=>o.value===prior))target.value=prior
+ else if(prior){target.selectedIndex=-1;el('message').value=''}
+ el('reply').hidden=!target.length
+}
+// Perspective and hemisphere layout adapted from the local Forest renderer.
+function draw(){
+ const w=cv.clientWidth,height=cv.clientHeight,d=devicePixelRatio||1
+ if(cv.width!==Math.round(w*d)||cv.height!==Math.round(height*d)){cv.width=Math.round(w*d);cv.height=Math.round(height*d)}
+ ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,height)
+ points=[]
+ if(!h){ctx.fillStyle='#badbd7';ctx.textAlign='center';ctx.font='16px system-ui';ctx.fillText('Waiting for your first record',w/2,height/2);return}
+ const project=(r,x,y,z)=>{let t=flat?0:yaw,u=flat?0:pitch,b=z*Math.cos(t)-x*Math.sin(t),depth=y*Math.sin(u)+b*Math.cos(u),m=Math.min(w,height)*.30*(flat?1:5/(5-depth))
+ return {r,x:w/2+m*(x*Math.cos(t)+z*Math.sin(t)),y:height/2+m*(y*Math.cos(u)-b*Math.sin(u)),depth}}
+ const origin=project(h,0,0,0)
+ points=neighbors.map((r,j)=>{let y=1-2*(j+.5)/neighbors.length,v=Math.sqrt(1-y*y),f=j*2.4;return project(r,(r.time<h.time?-1:1)*(.76+.50*Math.cos(f)*v),y,v*Math.sin(f))})
+ for(const p of points){ctx.strokeStyle=p.r.time<h.time?'#7ae3cd88':'#ffd18d88';ctx.beginPath();ctx.moveTo(origin.x,origin.y);ctx.lineTo(p.x,p.y);ctx.stroke()}
+ points.sort((p,q)=>p.depth-q.depth);points.push(origin)
+ for(const p of points){ctx.fillStyle=p===origin?'white':p.r.time<h.time?'#75d9ca':'#efad64';ctx.beginPath();ctx.arc(p.x,p.y,p===origin?10:6+p.depth,0,7);ctx.fill()
+ if(p===origin||neighbors.length<8){ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(p.r.kind,p.x,p.y-15)}}
+}
+function rotate(v){spin=v;el('rotate').textContent=v?'Pause':'Rotate'}
+el('rotate').onclick=()=>{flat=false;el('flat').textContent='2D';rotate(!spin)}
+el('reset').onclick=()=>{rotate(false);yaw=pitch=0;flat=false;el('flat').textContent='2D';draw()}
+el('flat').onclick=()=>{rotate(false);flat=!flat;el('flat').textContent=flat?'3D':'2D';draw()}
+cv.onpointerdown=e=>{rotate(false);drag=[e.clientX,e.clientY,yaw,pitch];cv.setPointerCapture(e.pointerId)}
+cv.onpointermove=e=>{if(drag&&!flat){yaw=drag[2]+(e.clientX-drag[0])*.008;pitch=drag[3]+(e.clientY-drag[1])*.008;draw()}}
+cv.onpointercancel=()=>{drag=null}
+cv.onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<6){let b=cv.getBoundingClientRect(),dist=p=>Math.hypot(p.x-e.clientX+b.left,p.y-e.clientY+b.top),p=points.filter(x=>dist(x)<14).sort((a,b)=>dist(a)-dist(b))[0];if(p)focus(p.r.id)}drag=null}
+el('focus').onchange=el('links').onchange=e=>{if(e.target.value)focus(e.target.value)}
+window.onresize=draw
+function tick(){if(spin){yaw+=.004;draw()}requestAnimationFrame(tick)}tick()
+const headers={'X-Sinaptix':'local','Content-Type':'application/json'}
+async function sync(){
+ if(busy)return
+ busy=true
+ try{
+  const res=await fetch('/graph',{headers})
+  if(!res.ok)throw Error()
+  const s=await res.text()
+  if(s!==stamp){refresh(JSON.parse(s));stamp=s}
+  el('status').textContent='Local · '+rows.length+' records · '+tasks.length+' tasks'
+ }catch{el('status').textContent='Refresh failed · view may be stale'}
+ finally{busy=false}
+}
+async function send(event,payload,input){
+ event.preventDefault()
+ const b=event.target.querySelector('button')
+ b.disabled=true;el('error').textContent='';el('result').textContent=''
+ try{
+  const res=await fetch('/mission',{method:'POST',headers,body:JSON.stringify(payload)})
+  if(!res.ok)throw Error()
+  const out=await res.json()
+  el('result').textContent=out.duplicate?'Already recorded.':'Saved locally.'
+  input.value=''
+  await sync()
+ }catch{el('error').textContent='Could not confirm this entry. Check the queue and try again.'}
+ finally{b.disabled=false}
+}
+el('assign').onsubmit=e=>send(e,{action:'assign',to:el('to').value.trim(),text:el('task').value},el('task'))
+el('reply').onsubmit=e=>{
+ e.preventDefault()
+ const t=tasks.find(t=>t.id===el('target').value)
+ if(t)send(e,{action:'reply',to:t.to,id:t.id,kind:el('kind').value,text:el('message').value},el('message'))
+}
+sync();setInterval(()=>{if(!document.hidden)sync()},5000)
+</script>
+</html>
