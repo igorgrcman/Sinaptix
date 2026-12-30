@@ -4,7 +4,7 @@ umask 077
 tmp=$(mktemp -d)
 export HOME="$tmp/Pilot User"
 mkdir -p "$HOME" "$tmp/kit/app"
-cp install.sh "$tmp/kit/"
+cp install.sh install.cjs "$tmp/kit/"
 cd "$tmp/kit"
 for f in server.cjs index.html sinaptix.cjs private.json
 do

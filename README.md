@@ -7,16 +7,29 @@
 [I] Start with a small personal project. Save a decision, revise it in another client, then ask a fresh session what changed. Use invented data. Each connected client can read or write in this workspace. A hosted model may receive the text it retrieves. Keep the local address, screenshots of the address bar and personal data private.
 
 ## Install locally
-[I] Use Terminal under your regular macOS account with Node.js 22 or newer on your path. From the folder containing this README, run these commands one at a time. Stop on any error.
+[I] Use a regular account in Terminal or Windows PowerShell with Node.js 22 or newer on your path. From the folder containing this README, run these commands one at a time. Stop on any error.
 
 ```sh
 node --version
-sh install.sh
+node install.cjs
 ```
 
 [I] The installer creates a new `~/Sinaptix-Alpha01` folder and verifies the copies of `server.cjs`, `index.html` and `sinaptix.cjs`. It refuses to replace an existing installation. It runs without administrator privileges, downloads or startup agents. If the destination already exists, inspect that folder before continuing. Do not launch an old installation by accident.
 
-## Start a test workspace
+## Test targets
+[BL] macOS Apple silicon. [OPEN] Windows 11, Ubuntu Linux and Raspberry Pi 5 with 64-bit Linux. Use a private home directory. Windows inherits filesystem permissions. On a headless Pi the dashboard only listens on loopback. Use a local browser or a trusted SSH local forward. Keep the server private.
+
+## Windows 11 PowerShell
+[I] After installation, run the following in PowerShell and skip the Unix block.
+
+```powershell
+$env:SINAPTIX_HOME = Join-Path $HOME (".sinaptix-demo-" + [guid]::NewGuid())
+Write-Output $env:SINAPTIX_HOME
+node "$HOME/Sinaptix-Alpha01/sinaptix.cjs" config
+node "$HOME/Sinaptix-Alpha01/server.cjs"
+```
+
+## macOS, Ubuntu and Raspberry Pi 5
 [I] Choose an unused absolute folder outside synced storage. Keep the following commands in the same terminal. The example creates a fresh directory for each rehearsal. Save the printed path privately for reconnecting.
 
 ```sh
@@ -46,7 +59,9 @@ Use a different SINAPTIX_HOME directory for each trust boundary. Project names o
 [I] From the extracted source folder, run the following checks. The last check briefly starts an isolated loopback server.
 
 ```sh
+# Unix only
 sh check-install.sh
+# All targets
 node check-handoff.cjs
 node check-review.cjs
 node check-browser.cjs

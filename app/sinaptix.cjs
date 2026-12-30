@@ -5,6 +5,7 @@ function vault(dir){
  const st=fs.lstatSync(dir)
  if(!st.isDirectory()|| (process.getuid && (st.uid!==process.getuid() || (st.mode&0o077))))throw Error('Choose an owner-only data directory')
  function read(f){
+  if(!fs.lstatSync(p.join(dir,f)).isFile())throw Error("Unsafe record")
   let fd=fs.openSync(p.join(dir,f),fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK)
   try{
    let t=fs.fstatSync(fd)
