@@ -1,0 +1,36 @@
+'use strict';
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const child = require('node:child_process');
+const assert = require('node:assert/strict');
+const root = fs.mkdtempSync(path.join(os.tmpdir(),'sinaptix-pilot-'));
+const home = path.join(root,'Pilot User');
+const data = path.join(home,'.sinaptix-demo');
+const env = {PATH:process.env.PATH, HOME:home, SINAPTIX_HOME:data};
+fs.mkdirSync(home);
+child.execFileSync('/bin/sh',['install.sh'],{cwd:__dirname,env,stdio:'inherit'});
+const cmd = path.join(home,'Sinaptix-Alpha01','sinaptix.cjs');
+const cfg = JSON.parse(child.execFileSync(process.execPath,[cmd,'config'],{env})).mcpServers.sinaptix;
+assert.equal(cfg.command,process.execPath);
+assert.deepEqual(cfg.args,[fs.realpathSync(cmd)]);
+assert.equal(cfg.env.SINAPTIX_HOME,data);
+const decision = {topic:'StudyClub',kind:'decision'};
+function tool(name,args) {
+ const req = {jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:{...decision,...args}}};
+ const response = child.execFileSync(cfg.command,cfg.args,{env:{...env,...cfg.env},input:JSON.stringify(req)+'\n',timeout:5000});
+ return JSON.parse(JSON.parse(response).result.content[0].text);
+}
+const old = tool('remember',{source:'Planner',text:'Friday 16:00, room A'});
+const found = tool('resume').records;
+assert.equal(found.length,1);
+assert.equal(found[0].id,old.id);
+const replacement = tool('remember',{source:'Coordinator',text:'Friday 16:00, room B',replaces:found[0].id});
+const current = tool('resume').records;
+assert.equal(current.length,1);
+assert.equal(current[0].id,replacement.id);
+assert.equal(current[0].text,'Friday 16:00, room B');
+const history = tool('history').records;
+assert.equal(history.length,2);
+assert.equal(history.find(r=>r.id===old.id).superseded,true);
+console.log('PASS • isolated install and fresh MCP tool processes. No real AI client used.');

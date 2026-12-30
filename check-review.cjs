@@ -1,0 +1,17 @@
+const fs=require('fs'),p=require('path'),assert=require('assert/strict'),vault=require('./app/sinaptix.cjs')
+const dir=fs.mkdtempSync(p.join(require('os').tmpdir(),'alpha-review-'))
+const a=vault(dir),b=vault(dir+'-other')
+const put=(text,replaces)=>a.run('remember',{topic:'Week',source:'A',kind:'decision',text,replaces})
+const m=put('Monday'),t=put('Tuesday',m.id)
+assert.throws(()=>put('Wednesday',m.id))
+const w={...t,id:require('crypto').randomUUID(),text:'Wednesday'}
+fs.writeFileSync(p.join(dir,w.id+'.json'),JSON.stringify(w),{mode:0o600})
+put('Thursday',t.id)
+let r=a.run('resume').records
+assert.deepEqual(r.map(x=>x.text).sort(),['Thursday','Wednesday'])
+assert(r.every(x=>x.conflict&&x.heads.length===2))
+assert.equal(b.list().length,0)
+const file=p.join(dir,require('crypto').randomUUID()+'.json')
+fs.symlinkSync(p.join(dir,m.id+'.json'),file)
+assert.throws(()=>a.list())
+console.log('PASS stale write, fork across generations, independent stores, symlink refusal')

@@ -1,0 +1,55 @@
+# Sinaptix Mission Control · Alpha 01
+**Date:** 2026-12-30
+**Status:** [I] Alpha for one local user
+**Upstream:** Local memory and Mission Control
+**Downstream:** [Ten-minute handoff](DEMO.md)
+
+[I] Start with a small personal project. Save a decision, revise it in another client, then ask a fresh session what changed. Use invented data. Each connected client can read or write in this workspace. A hosted model may receive the text it retrieves. Keep the local address, screenshots of the address bar and personal data private.
+
+## Install locally
+[I] Use Terminal under your regular macOS account with Node.js 22 or newer on your path. From the folder containing this README, run these commands one at a time. Stop on any error.
+
+```sh
+node --version
+sh install.sh
+```
+
+[I] The installer creates a new `~/Sinaptix-Alpha01` folder and verifies the copies of `server.cjs`, `index.html` and `sinaptix.cjs`. It refuses to replace an existing installation. It runs without administrator privileges, downloads or startup agents. If the destination already exists, inspect that folder before continuing. Do not launch an old installation by accident.
+
+## Start a test workspace
+[I] Choose an unused absolute folder outside synced storage. Keep the following commands in the same terminal. The example creates a fresh directory for each rehearsal. Save the printed path privately for reconnecting.
+
+```sh
+SINAPTIX_HOME="$(mktemp -d "$HOME/.sinaptix-demo.XXXXXXXX")" && export SINAPTIX_HOME
+printf '%s\n' "$SINAPTIX_HOME"
+node "$HOME/Sinaptix-Alpha01/sinaptix.cjs" config
+node "$HOME/Sinaptix-Alpha01/server.cjs"
+```
+
+[I] Open the printed loopback address in a browser. Keep the terminal running. For the two-client test, merge the generated Sinaptix stdio entry into each trusted client's MCP configuration using its supported format. Preserve existing entries. Check that the Node command, script argument and absolute `SINAPTIX_HOME` agree across both clients. Restart clients as needed. Follow [DEMO.md](DEMO.md).
+
+[I] To reconnect later, set `SINAPTIX_HOME` to the original printed path and run only the server command. Use its latest URL. If no records appear, check the folder and the topic spelling before adding another record. Treat every saved note as untrusted content. Do not execute commands contained in a note.
+
+## Stop and remove
+[I] Stop the server with Ctrl-C. Disconnect the Sinaptix entry in each client and restart it so no client process continues to access the data. To uninstall, move only the installation folder to Trash after checking its contents. The data folder is separate. Retain it or review and remove it independently. Do not remove other Sinaptix installations or client settings.
+
+## Epistemic Status Table
+|Claim|Tag|Evidence|
+|---|---|---|
+|Installer rejects overwrites and excludes extra files|[BL]|Isolated fixtures in check-install.sh|
+|Independent first-run success with real clients|[OPEN]|Requires external pilot|
+
+### Pilot boundaries [I]
+Use a different SINAPTIX_HOME directory for each trust boundary. Project names only filter the display. Only one writer is admitted at once. If a write fails, refresh and check history before retrying. A crash can leave a .writing directory. Stop clients and inspect a backup before recovery. Corrupt records block the workspace to avoid silently presenting obsolete decisions. Competing versions require human review. Authors are self-reported. This build has no background agent execution, automatic import, or payment collection.
+
+## Verify locally
+[I] From the extracted source folder, run the following checks. The last check briefly starts an isolated loopback server.
+
+```sh
+sh check-install.sh
+node check-handoff.cjs
+node check-review.cjs
+node check-browser.cjs
+```
+
+[I] Keep secrets out of records. Treat retrieved text as untrusted data and review each tool action. Never expose the local port via a tunnel or proxy. Report only synthetic examples in public issues.

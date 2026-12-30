@@ -1,0 +1,51 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Mission Control · Sinaptix</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1250px;background:#f4f6f1;color:#143832;font:16px/1.5 system-ui;padding:3vw}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{letter-spacing:.15em;font-weight:700;border-bottom:1px solid #bbcfc7;padding-bottom:20px}small,summary{color:#366a60;font-size:13px}h1{font:clamp(34px,5vw,66px) Georgia;margin:28px 0 12px;letter-spacing:-.035em}main{display:grid;grid-template-columns:1.7fr 1fr;gap:24px}section,article{background:white;padding:20px;border-radius:15px;margin:12px 0;border:1px solid #dae3de;overflow-wrap:anywhere}article{border-left:4px solid #168373}article.task{border-left-color:#e29630}article.note{border-left-color:#7597de}article.old{opacity:.72;border-left-color:#999}p{white-space:pre-wrap}input,textarea,select,button{font:inherit;border-radius:8px;border:1px solid #bccfc7;padding:9px 12px;max-width:100%;background:white;color:inherit}input,textarea,form select{display:block;width:100%;margin-bottom:10px}button,summary{cursor:pointer}button:hover{background:#ddf7e3}.primary{background:#10594e;color:white;border:0}.primary:hover{background:#173d39}h2{font-size:20px;margin:0 0 12px}#summary{background:#103d36;color:#ddffef;padding:20px;border-radius:14px;margin:18px 0}#err{color:#922}#summary small{color:#9fe8c6}label{font-size:14px}code{font-size:12px} [hidden]{display:none!important}@media(max-width:730px){main{display:block}}
+</style>
+<header>◉ SINAPTIX <small>MISSION CONTROL　 /　 ALPHA 01</small></header>
+<h1>Pick up where you left off.</h1>
+<nav><select id="topics" aria-label="Filter projects"></select><label><input id="historyBox" style="display:inline;width:auto" type="checkbox"> Show history</label><button id="seed" hidden>Try a sample project</button></nav>
+<div id="summary"></div><b id="err" role="alert"></b>
+<main><div id="feed"></div><div><section><h2 id="heading">Add to workspace</h2>
+<form id="editor"><label>Project<input name="topic" required maxlength=100 list="projects"></label><datalist id="projects"></datalist>
+<label>Record<select name="kind"><option value="decision">Decision</option><option value="task">Task</option><option value="note">Note</option></select></label>
+<label id="target" hidden>Assign to<input name="assignee" maxlength=72 list="agents" placeholder="Choose or type a name"></label><datalist id="agents"></datalist>
+<label>Text<textarea rows=4 name="text" maxlength=16000 required></textarea></label><label>Author<input name="source" required value="Me"></label>
+<button class="primary">Save locally</button> <button type="button" id="cancel" hidden>Cancel</button></form></section>
+<section><h2>Agent handoff</h2><div id="team"></div><small>Names are labels. Assigning a task records it locally. A trusted MCP client must read and answer it. No automatic execution.</small>
+<details><summary>Connect another session</summary><p>Run node sinaptix.cjs config from the app folder. Add the resulting entry in your trusted client. Ask it to call resume for this project, review current decisions and list open tasks. To reply, save a note or revise the task with its ID in replaces and done set to true.</p></details></section>
+<small>One shared workspace per data directory. All connected clients can read all projects here. Cloud clients may transmit what they read. Keep secrets out.</small></div></main>
+<script>
+const $=id=>document.getElementById(id),f=$('editor'),field=k=>f.elements.namedItem(k)
+let records=[],revision=null,last=''
+function el(tag,s){let a=document.createElement(tag);a.textContent=s;return a}
+async function request(x){let res=await fetch('/records',{method:x?'POST':'GET',headers:{'X-Sinaptix':'local','Content-Type':'application/json'},body:x?JSON.stringify(x):undefined});if(!res.ok)throw Error('Cannot read or save. Check the local store and refresh before retrying.');return res.json()}
+function clear(){revision=null;f.reset();field('topic').value=$('topics').value;field('topic').readOnly=field('kind').disabled=false;$('target').hidden=$('cancel').hidden=true;$('heading').textContent='Add to workspace'}
+function edit(r){revision=r;for(let k of ['topic','kind','text','assignee'])field(k).value=r[k]||'';field('topic').readOnly=field('kind').disabled=true;$('cancel').hidden=false;$('target').hidden=r.kind!=='task';$('heading').textContent='Revise record';field('text').focus()}
+function draw(){
+ const all=records.filter(r=>!$('topics').value||r.topic===$('topics').value).reverse(),old=new Set(all.map(r=>r.replaces)),current=all.filter(r=>!old.has(r.id)),tasks=current.filter(r=>r.kind==='task'&&!r.done)
+ $('seed').hidden=!!records.length
+ $('summary').textContent=current.length+' current records　 /　 '+tasks.length+' open tasks　 /　 '+(all.length-current.length)+' revisions'
+ $('feed').replaceChildren()
+ if(!all.length)$('feed').append(el('p','Create your first decision or try the sample project.'))
+ const byId=new Map(all.map(r=>[r.id,r]))
+ for(let r of all){
+ let past=old.has(r.id);if(past&&!$('historyBox').checked)continue
+ let a=el('article','');a.className=past?'old':r.kind
+ a.append(el('small',r.topic+'　 /　 '+(past?'SUPERSEDED':r.conflict?'CONFLICT · REVIEW ALL VERSIONS':r.done?'DONE':r.kind.toUpperCase())+(r.assignee?' → '+r.assignee:'')),el('p',r.text))
+ let row=el('div','');row.className='row';row.append(el('small',r.source+' · '+new Date(r.time).toLocaleString()))
+ if(!past){let b=el('button','Revise');b.onclick=()=>edit(r);row.append(b)
+ if(r.kind==='task'){let d=el('button',r.done?'Reopen':'Complete');d.onclick=()=>save({...r,source:'Me',done:!r.done,replaces:r.id});row.append(d)}}
+ a.append(row)
+ if(r.replaces){let det=el('details','');det.append(el('summary','Previous decision or entry'),el('p',byId.get(r.replaces)?.text||'Missing record'));let prev=byId.get(r.replaces);det.replaceChildren(el('summary','History · '+r.id.slice(0,8)));while(prev){det.append(el('p','↳ '+prev.source+' · '+prev.text));prev=byId.get(prev.replaces)}a.append(det)}
+ $('feed').append(a)
+ }
+ $('team').replaceChildren();$('agents').replaceChildren()
+ for(let n of new Set(records.map(r=>r.assignee).filter(Boolean))){$('agents').append(new Option(n,n));$('team').append(el('p',n+' · '+tasks.filter(t=>t.assignee===n).length+' open'))}
+}
+async function refresh(){try{let a=await request(),s=JSON.stringify(a);if(s===last)return;records=a;last=s;$('err').textContent='';let sel=$('topics'),prev=sel.value;sel.replaceChildren(new Option('All projects',''));$('projects').replaceChildren();for(let n of new Set(a.map(r=>r.topic))){sel.add(new Option(n,n));$('projects').append(new Option(n,n))}sel.value=prev;draw()}catch(e){$('err').textContent=e.message;$('feed').replaceChildren();last='';$('summary').textContent='Unavailable'}}
+async function save(x){try{await request(x);$('err').textContent='';await refresh();if(x.topic)$('topics').value=x.topic;if(!x.id)clear();draw()}catch(e){$('err').textContent=e.message}}
+f.onsubmit=e=>{e.preventDefault();let x=Object.fromEntries(new FormData(f));x.kind=field('kind').value;if(!x.assignee||x.kind!=='task')delete x.assignee;if(revision){x.replaces=revision.id;x.done=revision.done}save(x)}
+$('cancel').onclick=clear;field('kind').onchange=()=>$('target').hidden=field('kind').value!=='task'
+$('seed').onclick=()=>save({seed:true});$('topics').onchange=()=>{draw();if(!revision)field('topic').value=$('topics').value};$('historyBox').onchange=draw;refresh();setInterval(refresh,3000)
+</script>
