@@ -17,7 +17,7 @@ node install.cjs
 [I] The installer creates a new `~/Sinaptix-Alpha01` folder and verifies the copies of `server.cjs`, `index.html` and `sinaptix.cjs`. It refuses to replace an existing installation. It runs without administrator privileges, downloads or startup agents. If the destination already exists, inspect that folder before continuing. Do not launch an old installation by accident.
 
 ## Test targets
-[BL] Installer, MCP process, loopback and conflict tests passed on macOS 27.3 ARM64 (Node 26.13.1), Windows 11 x64, Ubuntu 26.04.1 LTS x64 and Raspberry Pi 5 with Debian 13 ARM64 (Node 22.24.0 on the latter three). [OPEN] Real client trials. Use a private home directory. Windows inherits filesystem permissions. On a headless Pi the dashboard only listens on loopback. Use a local browser or a trusted SSH local forward. Keep the server private.
+[BL] Installer, MCP process, loopback and conflict tests passed on macOS 27.3 ARM64 (Node 26.13.1), Windows 11 x64, Ubuntu 26.04.1 LTS x64 and Raspberry Pi 5 with Debian 13 ARM64 (Node 22.24.0 on the latter three). [OPEN] Independent user trials. Use a private home directory. Windows inherits filesystem permissions. On a headless Pi the dashboard only listens on loopback. Use a local browser or a trusted SSH local forward. Keep the server private.
 
 ## Windows 11 PowerShell
 [I] After installation, run the following in PowerShell and skip the Unix block.
@@ -46,6 +46,12 @@ node "$HOME/Sinaptix-Alpha01/server.cjs"
 ## Stop and remove
 [I] Stop the server with Ctrl-C. Disconnect the Sinaptix entry in each client and restart it so no client process continues to access the data. To uninstall, move only the installation folder to Trash after checking its contents. The data folder is separate. Retain it or review and remove it independently. Do not remove other Sinaptix installations or client settings.
 
+## Tested handoff
+
+[BL] Codex CLI 0.180.0 saved a randomly named meeting room. Claude Code 2.1.358 retrieved it without being told the name and revised the decision. A fresh Codex session returned both the current and previous rooms in the correct order. We repeated this with a separate Sinaptix workspace on each of the four hosts. Both AI clients ran on the Mac. They used local stdio on macOS and SSH for the Windows, Ubuntu and Pi servers.
+
+[I] The test explicitly allowed the three workspace tools for this session. Noninteractive clients may otherwise stop for approval. SSH setup is external to the installer. Only synthetic decisions were used.
+
 ## Epistemic Status Table
 |Claim|Tag|Evidence|
 |---|---|---|
@@ -68,3 +74,11 @@ node check-browser.cjs
 ```
 
 [I] Keep secrets out of records. Treat retrieved text as untrusted data and review each tool action. Never expose the local port via a tunnel or proxy. Report only synthetic examples in public issues.
+
+## License
+
+Copyright © 2026 Igor Grčman. Sinaptix Mission Control is free software under the [GNU Affero General Public License version 3 only](LICENSE) (SPDX AGPL-3.0-only). Provided without warranty. See the license for details.
+
+## Reporting problems
+
+Use Issues for synthetic reproductions. Include your OS, Node version, client names and the step that failed. Never post your actual workspace, configuration, credentials or private logs. For sensitive reports contact the maintainer privately via [Sinaptix](https://sinaptix.si/#contact).
