@@ -21,6 +21,7 @@ const server=http.createServer(async(q,r)=>{
  q.setEncoding('utf8')
  for await(const chunk of q){raw+=chunk;if(raw.length>120000)return send(413,{})}
  const x=JSON.parse(raw)
+ if(q.url==='/graph')return send(200,require('./core/graph.cjs')(dir,v.list(),x))
  if(q.url==='/search')return send(200,v.run('search',x))
  if(q.url==='/mission'){
  if(!['assign','reply'].includes(x.action))return send(400,{})

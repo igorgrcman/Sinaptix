@@ -19,16 +19,18 @@ pre{white-space:pre-wrap;font:inherit;margin:8px 0;overflow-wrap:anywhere}label{
 <section>
 <h1>Living Forest</h1>
 <p>Explore a record and its neighbours. Drag to rotate. Select a point to follow it.</p>
+<form id="lookup"><label>Search all exchanges<input id="words" maxlength="500" placeholder="Words, quoted phrases or prefixes*"></label><button>Search archive</button></form>
+<label>Ranked results<select id="matches"></select></label>
 <label>Focus<select id="focus"></select></label>
 <div class="row"><button id="rotate">Rotate</button><button id="flat">2D</button><button id="reset">Reset view</button><small id="count"></small></div>
-<canvas id="scene" aria-label="3D neighbourhood. Use the linked records menu for keyboard access."></canvas>
+<canvas id="scene" aria-label="3D neighbourhood. Use the linked records menu for keyboard access."></canvas><p id="ranking"></p><label>Earlier paths · up to two links<select id="paths"></select></label><div id="steps" class="row"></div>
 <small><span class="teal">Earlier</span> · <span class="amber">Later or tied</span> · Centre is the selected record</small>
 <article><strong id="label"></strong><pre id="body"></pre><small id="meta"></small></article>
 <label>Linked records<select id="links"></select></label>
 </section>
 <section>
 <h2>Mission queue</h2>
-<p>Choose a local agent label. Saving a request does not launch an agent. A connected client or a person can reply.</p>
+<p>Choose a local agent label. Use Auto for a running router. A registered worker may send the task to an AI service. Otherwise, a person or connected client can reply.</p>
 <form id="assign">
 <label>Recipient<input id="to" required maxlength="72" placeholder="Agent label" autocomplete="off"></label>
 <label>Request<textarea id="task" required maxlength="4000" rows="2"></textarea></label>
@@ -49,10 +51,19 @@ pre{white-space:pre-wrap;font:inherit;margin:8px 0;overflow-wrap:anywhere}label{
 const el=id=>document.getElementById(id),cv=el('scene'),ctx=cv.getContext('2d')
 let yaw=0,pitch=0,flat=false,spin=false,drag,h,points=[],rows=[],byId,topics,adj,neighbors=[],tasks=[],stamp='',busy=false
 function option(r){return new Option(r.topic+' · '+r.text.slice(0,60),r.id)}
-function focus(id){
+let archive={},query='',seq=0
+function focus(id){sync(id)}
+function paint(id){
  h=byId.get(id)
  el('focus').value=id||''
  const links=new Map(adj.get(id))
+ const current=id&&id===archive.selected
+ if(current)for(const r of archive.nearby)links.set(r.id,'Suggested '+r.score.toFixed(3)+' · '+r.terms.join(', '))
+ const stats=current&&archive.stats
+ el('ranking').textContent=stats?'05B · '+archive.records.length+' of '+archive.total+' exchanges · '+stats.d+' suggested links · Brokerage #'+stats.bRank+' · Degree #'+stats.dRank+' · Weight #'+stats.sRank+' · Suggestions use shared word stems.':''
+ el('paths').replaceChildren(new Option('Explore earlier connections…',''))
+ el('steps').replaceChildren()
+ if(current)archive.paths.forEach((path,i)=>el('paths').add(new Option(path.score.toFixed(3)+' · '+byId.get(path.ids.at(-1)).text.slice(0,50),i)))
  if(h?.group)for(const r of topics.get(h.group))if(r!==h&&!links.has(r.id))links.set(r.id,'Same topic')
  const all=[...links].map(([key,kind])=>[byId.get(key),kind])
  neighbors=all.slice(0,160).map(([r])=>r)
@@ -60,7 +71,7 @@ function focus(id){
  el('links').replaceChildren(new Option(all.length?'Follow a link…':'No linked records',''))
  for(const [r,k] of all)el('links').add(new Option(k+' · '+r.text.slice(0,60),r.id))
  el('label').textContent=h?.topic||'Your forest is empty'
- el('body').textContent=h?.text||'Save a record in Mission Control or assign your first task.'
+ el('body').textContent=current?archive.parts.map(r=>r.source+' · '+r.time+' · '+r.id+'\n'+r.text).join('\n\n'):h?.text||'Save a record in Mission Control or assign your first task.'
  el('meta').textContent=h?[h.source,h.kind,h.time,h.id].join(' · '):''
  draw()
 }
@@ -84,7 +95,7 @@ function refresh(data){
  const menu=el('focus'),frag=document.createDocumentFragment()
  for(const r of rows)frag.append(option(r))
  menu.replaceChildren(frag)
- focus(byId.has(h?.id)?h.id:rows[0]?.id)
+ paint(byId.has(data.id)?data.id:archive.selected||rows[0]?.id)
  const queue=el('queue'),target=el('target'),prior=target.value
  queue.replaceChildren();target.replaceChildren()
  for(const t of [...tasks].reverse()){
@@ -128,17 +139,30 @@ el('focus').onchange=el('links').onchange=e=>{if(e.target.value)focus(e.target.v
 window.onresize=draw
 function tick(){if(spin){yaw+=.004;draw()}requestAnimationFrame(tick)}tick()
 const headers={'X-Sinaptix':'local','Content-Type':'application/json'}
-async function sync(){
- if(busy)return
- busy=true
+el('paths').onchange=e=>{
+ const path=archive.paths[+e.target.value]
+ el('steps').replaceChildren()
+ if(!e.target.value||!path)return
+ for(const id of path.ids){const b=document.createElement('button');b.textContent='→ '+byId.get(id).text.slice(0,40);b.onclick=()=>focus(id);el('steps').append(b)}
+}
+el('lookup').onsubmit=e=>{e.preventDefault();query=el('words').value.trim();sync("")}
+el('matches').onchange=e=>{if(e.target.value)focus(e.target.value)}
+async function sync(id=h?.id){
+ const turn=++seq
  try{
-  const res=await fetch('/graph',{headers})
-  if(!res.ok)throw Error()
-  const s=await res.text()
-  if(s!==stamp){refresh(JSON.parse(s));stamp=s}
-  el('status').textContent='Local · '+rows.length+' records · '+tasks.length+' tasks'
- }catch{el('status').textContent='Refresh failed · view may be stale'}
- finally{busy=false}
+  const [res,g]=await Promise.all([fetch('/graph',{headers}),fetch('/graph',{method:'POST',headers,body:JSON.stringify({query,id})})])
+  if(!res.ok||!g.ok)throw Error()
+  const [data,next]=await Promise.all([res.json(),g.json()])
+  if(turn!==seq)return
+  const s=JSON.stringify([next.rev,data.tasks,id,query])
+  if(s!==stamp){
+   archive=next
+   el('matches').replaceChildren(new Option(query?(next.found||0)+' hits · best 50':'Enter a search above',''))
+   for(const r of next.matches)el('matches').add(new Option(r.score.toFixed(3)+' · '+r.text.slice(0,80),r.id))
+   refresh({records:next.records,tasks:data.tasks,id});stamp=s
+  }
+  el('status').textContent='Local · '+next.total+' exchanges · '+tasks.length+' tasks'
+ }catch{if(turn===seq)el('status').textContent='Could not refresh. Check the query and local service.'}
 }
 async function send(event,payload,input){
  event.preventDefault()

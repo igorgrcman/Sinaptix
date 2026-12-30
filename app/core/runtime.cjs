@@ -11,6 +11,7 @@ module.exports=function runtime(dir,list){
    return m.reply(x.to,x.id,x.kind,x.text)
   }
   const rows=list()
+  if(name==='original')return rows.find(r=>r.id===x.id)||require('./continuity.cjs')(dir).original(x.id)
   if(name==='resolve')return {current:rows.some(r=>r.id===x.id)?memory.resolve(rows,x.id):null}
   if(name==='suggest')return memory.infer(rows.filter(r=>r.replaces).map(r=>({id:r.id,ref:r.replaces}))).slice(0,20)
   const msgs=messages()

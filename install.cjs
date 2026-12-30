@@ -13,7 +13,7 @@ try {
   if (!fs.lstatSync(src).isDirectory()) throw Error('Expected a regular app directory');
   require('node:sqlite')
   if(!fs.lstatSync(path.join(src,'core')).isDirectory())throw Error('Expected regular core directory')
-  const files = ['hook.cjs','server.cjs', 'index.html', 'sinaptix.cjs', ...['profile.cjs','continuity.cjs','runtime.cjs','mission.cjs','memory.cjs','search.cjs','forest.html'].map(f=>'core/'+f)];
+  const files = ['hook.cjs','server.cjs', 'index.html', 'sinaptix.cjs', ...['graph.cjs','review.cjs','dispatch.cjs','worker.cjs','profile.cjs','continuity.cjs','runtime.cjs','mission.cjs','memory.cjs','search.cjs','forest.html'].map(f=>'core/'+f)];
   const contents = files.map(name => {
     const f = path.join(src, name);
     const info = fs.lstatSync(f);
