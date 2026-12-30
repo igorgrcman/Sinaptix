@@ -17,7 +17,7 @@ node install.cjs
 [I] The installer creates a new `~/Sinaptix-Alpha01` folder and verifies the copies of `server.cjs`, `index.html` and `sinaptix.cjs`. It refuses to replace an existing installation. It runs without administrator privileges, downloads or startup agents. If the destination already exists, inspect that folder before continuing. Do not launch an old installation by accident.
 
 ## Test targets
-[BL] macOS Apple silicon. [OPEN] Windows 11, Ubuntu Linux and Raspberry Pi 5 with 64-bit Linux. Use a private home directory. Windows inherits filesystem permissions. On a headless Pi the dashboard only listens on loopback. Use a local browser or a trusted SSH local forward. Keep the server private.
+[BL] Installer, MCP process, loopback and conflict tests passed on macOS 27.3 ARM64 (Node 26.13.1), Windows 11 x64, Ubuntu 26.04.1 LTS x64 and Raspberry Pi 5 with Debian 13 ARM64 (Node 22.24.0 on the latter three). [OPEN] Real client trials. Use a private home directory. Windows inherits filesystem permissions. On a headless Pi the dashboard only listens on loopback. Use a local browser or a trusted SSH local forward. Keep the server private.
 
 ## Windows 11 PowerShell
 [I] After installation, run the following in PowerShell and skip the Unix block.
